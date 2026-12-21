@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Outlier Hair ops</title>
+<meta name="claude:search" content="Back-office dashboard for a wig and beauty supplies shop. Shows new orders, stock levels, vendors and restock emails, and drafts supply requests from recent sales. Soft blush and deep rose with an elegant serif, like a beauty brand's Shopify admin or inventory tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="#today" aria-label="Outlier Hair home">
+      <span class="mono" aria-hidden="true">OH</span>
+      <span>Outlier Hair</span>
+    </a>
+    <nav id="nav" class="scroll">
+      <a href="#today">Today</a>
+      <a href="#orders">Orders</a>
+      <a href="#inventory">Inventory</a>
+      <a href="#vendors">Vendors</a>
+      <a href="#requests">Restock emails</a>
+      <a href="#setup">Setup</a>
+    </nav>
+    <span id="mode" class="pill"></span>
+  </div>
+</header>
+
+<main id="app" class="wrap"><p class="loading">Getting everything ready…</p></main>
+
+<div id="modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <button class="x" id="m-close" aria-label="Close">×</button>
+    <h2 id="m-title"></h2>
+    <div id="m-body"></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
