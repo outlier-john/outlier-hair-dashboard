@@ -16,17 +16,25 @@ const tables = () => ({ vendors: S.vendors, products: S.products, orders: S.orde
 
 async function boot() {
   if (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) {
+    // Everyone signs in first, whether the dashboard shows sample or live data
     try {
-      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-      S.sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
-      S.live = true;
+      if (!S.sb) {
+        const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        S.sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+      }
+      const { data: { session } } = await S.sb.auth.getSession();
+      if (!session) return renderLogin();
+      const { data: { user }, error } = await S.sb.auth.getUser();
+      // Only a refused login sends people back to sign in; a dropped connection shows the retry screen
+      if (error && !error.status) throw error;
+      if (!user) { await S.sb.auth.signOut({ scope: 'local' }); return renderLogin(); }
+      S.user = user;
     } catch (e) {
-      toast('Could not reach Supabase, showing demo data');
+      return renderOffline();
     }
+    S.live = !CFG.SAMPLE_DATA;
   }
   if (S.live) {
-    const { data: { session } } = await S.sb.auth.getSession();
-    if (!session) return renderLogin();
     await loadLive();
     subscribe();
   } else {
@@ -40,6 +48,9 @@ async function boot() {
   const m = $('#mode');
   m.textContent = S.live ? 'Live' : 'Demo data';
   m.classList.toggle('live', S.live);
+  S.ready = true;
+  document.body.classList.remove('locked');
+  $('#account').hidden = !S.user;
   route();
 }
 
@@ -198,6 +209,7 @@ const shortDate = d => d ? new Date(d.length === 10 ? d + 'T12:00' : d).toLocale
 const views = { today, orders, inventory, vendors, requests, setup };
 
 function route() {
+  if (!S.ready) return;
   const name = location.hash.slice(1);
   const v = views[name] ? name : 'today';
   document.querySelectorAll('#nav a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -406,7 +418,7 @@ function setup() {
   ];
   return `
   <div class="page-head"><div><h1>Setup</h1><p>Five steps from demo data to a live back office that runs on its own.</p></div>
-    ${S.live ? '<button class="soft" data-act="signout">Sign out</button>' : ''}</div>
+    ${S.user ? '<button class="soft" data-act="signout">Sign out</button>' : ''}</div>
   <ol class="steps">${steps.map(([done, t, d]) => `<li class="${done ? 'done' : ''}"><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol>`;
 }
 
@@ -414,12 +426,47 @@ function renderLogin() {
   app.innerHTML = `<div class="card login"><h1>Welcome back</h1><p class="muted">Sign in to the ${esc(CFG.BRAND)} back office.</p>
     <form id="login"><label>Email<input id="l-email" type="email" autocomplete="username" required></label>
     <label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
-    <button type="submit">Sign in</button></form></div>`;
+    <p id="l-err" class="err" role="alert" hidden></p>
+    <button type="submit">Sign in</button></form>
+    <p class="muted small">Need a login or forgot your password? Ask your ${esc(CFG.BRAND)} admin.</p></div>`;
   $('#login').addEventListener('submit', async e => {
     e.preventDefault();
-    const { error } = await S.sb.auth.signInWithPassword({ email: $('#l-email').value, password: $('#l-pass').value });
-    if (error) return toast(error.message);
-    boot();
+    const b = e.submitter || $('#login button'), err = $('#l-err');
+    b.disabled = true; err.hidden = true;
+    const { error } = await S.sb.auth.signInWithPassword({ email: $('#l-email').value.trim(), password: $('#l-pass').value });
+    if (!error) return boot();
+    err.textContent = /invalid/i.test(error.message) ? 'That email or password is not right.' : error.message;
+    err.hidden = false; b.disabled = false;
+  });
+}
+
+function renderOffline() {
+  app.innerHTML = `<div class="card login"><h1>Can't reach sign-in</h1><p class="muted">Check your connection, then try again.</p><button id="retry">Try again</button></div>`;
+  $('#retry').addEventListener('click', () => location.reload());
+}
+
+async function signOut() {
+  await S.sb.auth.signOut({ scope: 'local' });
+  location.reload();
+}
+
+function accountModal() {
+  openModal('Your account', `<p class="muted small">Signed in as ${esc(S.user.email)}</p>
+    <form id="aform" class="form">
+      <label class="full">New password<input id="a-pass" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label class="full">Type it again<input id="a-pass2" type="password" autocomplete="new-password" minlength="10" required></label>
+      <p id="a-err" class="err full" role="alert" hidden></p>
+      <div class="full tools"><button type="submit">Change password</button><button type="button" class="soft" id="a-out">Sign out</button></div>
+    </form>`);
+  $('#a-out').addEventListener('click', signOut);
+  $('#aform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#a-err'), pass = $('#a-pass').value;
+    const fail = m => { err.textContent = m; err.hidden = false; };
+    if (pass !== $('#a-pass2').value) return fail('The two passwords do not match.');
+    const { error } = await S.sb.auth.updateUser({ password: pass });
+    if (error) return fail(error.message);
+    closeModal(); toast('Password changed');
   });
 }
 
@@ -572,6 +619,8 @@ function requestModal(r) {
 
 /* ---------------- events ---------------- */
 
+$('#account').addEventListener('click', accountModal);
+
 modal.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
 
 app.addEventListener('click', async e => {
@@ -621,7 +670,7 @@ app.addEventListener('click', async e => {
     case 'edit-product': productForm(prod(id)); break;
     case 'add-vendor': vendorForm(); break;
     case 'edit-vendor': vendorForm(vend(id)); break;
-    case 'signout': await S.sb.auth.signOut(); location.reload(); break;
+    case 'signout': signOut(); break;
   }
 });
 

@@ -166,3 +166,11 @@ tr.child td:first-child{padding-inline-start:44px}
 .parts{display:grid;gap:8px}
 .part{display:grid;grid-template-columns:minmax(0,1fr) 80px 44px;gap:8px}
 .track-info{font-size:13px;color:var(--soft)}
+
+/* Signed out: only the logo and the sign-in card show */
+.locked #nav,.locked #mode{display:none}
+.err{color:#b3261e;font-weight:600;margin:0}
+@media(prefers-color-scheme:dark){.err{color:#ffb4ab}}
+#account{flex:none}
+[hidden]{display:none!important}
+@media(max-width:760px){#mode{margin-inline-start:auto;padding-inline:4px}#account{padding:8px 12px;font-size:14px}.logo{font-size:19px}}
