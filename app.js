@@ -620,6 +620,7 @@ function requestModal(r) {
 /* ---------------- events ---------------- */
 
 $('#account').addEventListener('click', accountModal);
+$('#signout').addEventListener('click', signOut);
 
 modal.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
 

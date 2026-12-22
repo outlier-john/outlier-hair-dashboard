@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>try{const t=localStorage.getItem('oh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body class="locked">
 <header class="top">
@@ -27,7 +28,9 @@
       <a href="#setup">Setup</a>
     </nav>
     <span id="mode" class="pill"></span>
+    <button id="theme" class="soft" type="button"></button>
     <button id="account" class="soft" hidden>Account</button>
+    <button id="signout" class="soft" type="button">Sign out</button>
   </div>
 </header>
 
@@ -42,6 +45,25 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script>
+{
+  // Light / dark switch: follows the device until someone picks, then remembers the choice in this browser
+  const root = document.documentElement, b = document.getElementById('theme'), mq = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : mq.matches;
+  const paint = () => {
+    const to = isDark() ? 'Light' : 'Dark';
+    b.innerHTML = `<span aria-hidden="true">${to === 'Light' ? '☀' : '☾'}</span><span class="word">${to} mode</span>`;
+    b.setAttribute('aria-label', `Switch to ${to.toLowerCase()} mode`);
+  };
+  b.addEventListener('click', () => {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('oh-theme', root.dataset.theme); } catch (e) {}
+    paint();
+  });
+  mq.addEventListener('change', paint);
+  paint();
+}
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
